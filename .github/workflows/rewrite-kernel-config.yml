@@ -1,0 +1,36 @@
+name: Rewrite sun60iw2 kernel config
+
+on:
+  workflow_dispatch:
+
+jobs:
+  rewrite:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: true
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: true
+
+      - name: Rewrite kernel config
+        run: ./compile.sh rewrite-kernel-config BOARD=radxa-cubie-a7a BRANCH=vendor KERNEL_GIT=shallow
+
+      - name: Show diff
+        run: git diff -- config/kernel/linux-sun60iw2-vendor.config | head -300
+
+      - name: Upload config
+        uses: actions/upload-artifact@v4
+        with:
+          name: kernel-config
+          path: config/kernel/linux-sun60iw2-vendor.config
+          retention-days: 7
