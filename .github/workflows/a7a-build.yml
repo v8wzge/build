@@ -1,0 +1,74 @@
+name: Build Cubie A7A server images
+
+on:
+  workflow_dispatch:
+    inputs:
+      ac101:
+        description: "Apply the AC101 codec overlay (yes for AC101 boards)"
+        type: choice
+        options: ["yes", "no"]
+        default: "yes"
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: true
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: true
+
+      - name: Environment
+        run: |
+          df -h
+          free -h
+          nproc
+
+      - name: Build server SD image
+        env:
+          A7A_AC101: ${{ inputs.ac101 }}
+        run: |
+          ./compile.sh build BOARD=radxa-cubie-a7a BRANCH=vendor RELEASE=trixie \
+            BUILD_MINIMAL=no BUILD_DESKTOP=no KERNEL_CONFIGURE=no
+
+      - name: Build server UFS image
+        env:
+          A7A_AC101: ${{ inputs.ac101 }}
+        run: |
+          ./compile.sh build BOARD=radxa-cubie-a7a BRANCH=vendor RELEASE=trixie \
+            BUILD_MINIMAL=no BUILD_DESKTOP=no KERNEL_CONFIGURE=no \
+            ENABLE_EXTENSIONS=ufs
+
+      - name: List images
+        run: ls -lh output/images
+
+      - name: Upload images
+        uses: actions/upload-artifact@v4
+        with:
+          name: radxa-cubie-a7a-server-images
+          path: |
+            output/images/*.img
+            output/images/*.img.sha
+            output/images/*.img.txt
+          retention-days: 7
+          compression-level: 0
+
+      - name: Upload kernel debs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: radxa-cubie-a7a-kernel-debs
+          path: |
+            output/debs/linux-image-*.deb
+            output/debs/linux-dtb-*.deb
+          retention-days: 7
